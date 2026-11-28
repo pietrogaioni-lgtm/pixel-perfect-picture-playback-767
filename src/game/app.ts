@@ -9,6 +9,7 @@ import { AudioEngine, type UiSfx } from "./audio";
 import { getSaveStore, type SaveData, type Settings } from "./save";
 import { newlyEarnedSkins } from "./skins";
 import { platform } from "./platform";
+import { FirstPersonRenderer } from "./render3d/first-person-renderer";
 
 export type RunScreen = "playing" | "countdown" | "paused" | "gameover" | "complete" | "menu";
 
@@ -52,6 +53,7 @@ let activeApp: GameApp | null = null;
  */
 export class GameApp {
   private renderer: Renderer;
+  private firstPersonRenderer: FirstPersonRenderer | null = null;
   private input: Input;
   readonly audio = new AudioEngine();
   private loop: FixedLoop;
@@ -78,6 +80,12 @@ export class GameApp {
     if (activeApp) activeApp.destroy();
     activeApp = this;
     this.renderer = new Renderer(canvas);
+    try {
+      this.firstPersonRenderer = new FirstPersonRenderer(frame);
+    } catch (error) {
+      console.warn("First-person WebGL renderer unavailable; using original 2D renderer", error);
+      this.firstPersonRenderer = null;
+    }
     this.input = new Input(frame, {
       onPause: () => this.togglePause(),
       onDebug: () => {
@@ -120,6 +128,8 @@ export class GameApp {
     this.unMute?.();
     platform.setGameplay(false);
     this.audio.destroy();
+    this.firstPersonRenderer?.destroy();
+    this.firstPersonRenderer = null;
     this.run = null;
     if (activeApp === this) activeApp = null;
   }
@@ -378,15 +388,13 @@ export class GameApp {
   private drawScene(_alpha: number) {
     const high = this.settings.quality === "high";
     if (this.mode === "menu" || !this.run) {
+      this.firstPersonRenderer?.setVisible(false);
       this.renderer.drawAttract(this.menuTime, this.menuWorld, this.look, high);
       return;
     }
     const run = this.run;
     const alpha = this.mode === "playing" ? _alpha : 1;
-    this.renderer.drawRun(run, alpha, {
-      look: this.look,
-      shake: this.settings.shake,
-      high,
+    const hudOpts = {
       touch: this.input.lastDevice === "touch",
       countdown: this.mode === "countdown" ? this.countdown : 0,
       debug: this.debug
@@ -398,7 +406,13 @@ export class GameApp {
             `grounded ${run.player.grounded}  jumps ${run.player.jumpsUsed}  ts ${run.timeScale.toFixed(2)}`,
           ]
         : null,
-    });
+    };
+    // Keep the original 2D renderer as a fallback, while the Three.js view is layered above it.
+    this.renderer.drawRun(run, alpha, { look: this.look, shake: this.settings.shake, high, ...hudOpts });
+    if (this.firstPersonRenderer) {
+      this.firstPersonRenderer.setVisible(true);
+      this.firstPersonRenderer.draw(run, alpha, hudOpts);
+    }
   }
 
   // ------------------------------------------------------------ environment
@@ -414,6 +428,7 @@ export class GameApp {
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
     this.renderer.resize(cssW, cssH, this.settings.quality === "high");
+    this.firstPersonRenderer?.resize(cssW, cssH);
   };
 
   private onVisibility = () => {
