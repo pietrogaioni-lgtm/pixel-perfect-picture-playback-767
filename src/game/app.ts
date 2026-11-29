@@ -380,7 +380,8 @@ export class GameApp {
     this.drawScene(_alpha);
     // quick fade-in after entering a level or returning to the menu (visual only)
     if (this.fade > 0) {
-      this.renderer.fadeOverlay(this.fade);
+      if (this.firstPersonRenderer && this.mode !== "menu") this.firstPersonRenderer.fadeOverlay(this.fade);
+      else this.renderer.fadeOverlay(this.fade);
       this.fade = Math.max(0, this.fade - Math.min(0.1, _fdt || 1 / 60) * 3);
     }
   }
@@ -407,11 +408,13 @@ export class GameApp {
           ]
         : null,
     };
-    // Keep the original 2D renderer as a fallback, while the Three.js view is layered above it.
-    this.renderer.drawRun(run, alpha, { look: this.look, shake: this.settings.shake, high, ...hudOpts });
     if (this.firstPersonRenderer) {
+      // The 3D renderer owns both the world and HUD during gameplay.
+      // Avoid drawing the full 2D scene underneath it every frame.
       this.firstPersonRenderer.setVisible(true);
       this.firstPersonRenderer.draw(run, alpha, hudOpts);
+    } else {
+      this.renderer.drawRun(run, alpha, { look: this.look, shake: this.settings.shake, high, ...hudOpts });
     }
   }
 
