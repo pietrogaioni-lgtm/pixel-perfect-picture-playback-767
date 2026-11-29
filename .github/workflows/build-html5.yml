@@ -1,0 +1,37 @@
+name: Build HTML5 game
+
+on:
+  push:
+    branches:
+      - work/first-person-arcade-camera
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-html5:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Build standalone HTML5 package
+        run: npm run build:html5
+      - name: Package CrazyGames ZIP
+        run: |
+          cd dist-html5
+          zip -r ../crazygames-html5.zip .
+      - name: Upload HTML5 ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: crazygames-html5
+          path: crazygames-html5.zip
+          if-no-files-found: error
+          retention-days: 14
