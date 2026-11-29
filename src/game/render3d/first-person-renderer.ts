@@ -26,6 +26,7 @@ export class FirstPersonRenderer {
   private obstacleMeshes: MovingMesh[] = [];
   private collectibleMeshes: MovingMesh[] = [];
   private city: THREE.Group | null = null;
+  private cityMaterials: THREE.Material[] = [];
   private runRef: Run | null = null;
   private width = VIEW_W;
   private height = VIEW_H;
@@ -96,6 +97,8 @@ export class FirstPersonRenderer {
     this.obstacleMeshes = [];
     this.collectibleMeshes = [];
     this.city = null;
+    for (const material of this.cityMaterials) material.dispose();
+    this.cityMaterials = [];
     this.floorMaterial?.dispose();
     this.obstacleMaterial?.dispose();
     this.accentMaterial?.dispose();
@@ -167,6 +170,7 @@ export class FirstPersonRenderer {
         const style = (i + (side > 0 ? 2 : 0)) % w.bodies.length;
         const h = 5 + ((i * 7 + style * 3) % 9);
         const material = new THREE.MeshStandardMaterial({ map: facadeTexture(w, style), roughness: 0.92 });
+        this.cityMaterials.push(material);
         const b = new THREE.Mesh(new THREE.BoxGeometry(4.8, h, 11.5), material);
         b.position.set(side * 7.6, h / 2 - 1.1, -i * 12);
         b.castShadow = true;
@@ -240,6 +244,15 @@ export class FirstPersonRenderer {
       this.hud.fillText("JUMP", VIEW_W - 120, VIEW_H - 83);
       this.hud.restore();
     }
+  }
+
+  /** Draw the same transition veil above the 3D scene and HUD. */
+  fadeOverlay(alpha: number) {
+    const e = alpha * alpha * (3 - 2 * alpha);
+    this.hud.save();
+    this.hud.fillStyle = `rgba(20,14,40,${e})`;
+    this.hud.fillRect(0, 0, VIEW_W, VIEW_H);
+    this.hud.restore();
   }
 
   destroy() {
