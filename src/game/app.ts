@@ -9,7 +9,7 @@ import { AudioEngine, type UiSfx } from "./audio";
 import { getSaveStore, type SaveData, type Settings } from "./save";
 import { newlyEarnedSkins } from "./skins";
 import { platform } from "./platform";
-import { FirstPersonRenderer } from "./render3d/first-person-renderer";
+import type { FirstPersonRenderer } from "./render3d/first-person-renderer";
 
 export type RunScreen = "playing" | "countdown" | "paused" | "gameover" | "complete" | "menu";
 
@@ -80,12 +80,6 @@ export class GameApp {
     if (activeApp) activeApp.destroy();
     activeApp = this;
     this.renderer = new Renderer(canvas);
-    try {
-      this.firstPersonRenderer = new FirstPersonRenderer(frame);
-    } catch (error) {
-      console.warn("First-person WebGL renderer unavailable; using original 2D renderer", error);
-      this.firstPersonRenderer = null;
-    }
     this.input = new Input(frame, {
       onPause: () => this.togglePause(),
       onDebug: () => {
@@ -155,7 +149,31 @@ export class GameApp {
   }
 
   // ------------------------------------------------------------ flow
+  private firstPersonLoad: Promise<void> | null = null;
+
+  /** Load the heavy Three.js renderer only when the player actually starts a level. */
+  private loadFirstPersonRenderer() {
+    if (this.firstPersonRenderer || this.firstPersonLoad) return;
+    this.firstPersonLoad = import("./render3d/first-person-renderer")
+      .then(({ FirstPersonRenderer }) => {
+        if (this.destroyed) return;
+        try {
+          this.firstPersonRenderer = new FirstPersonRenderer(this.frame);
+          this.onResize();
+        } catch (error) {
+          console.warn("First-person WebGL renderer unavailable; using original 2D renderer", error);
+        }
+      })
+      .catch((error) => {
+        console.warn("First-person renderer chunk unavailable; using original 2D renderer", error);
+      })
+      .finally(() => {
+        this.firstPersonLoad = null;
+      });
+  }
+
   startLevel(id: number) {
+    this.loadFirstPersonRenderer();
     this.bankRun();
     const def = getLevel(Math.max(1, Math.min(LEVEL_COUNT, id)));
     const sink: EngineSink = {
