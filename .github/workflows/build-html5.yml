@@ -15,14 +15,14 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
+          bun-version: latest
       - name: Install dependencies
-        run: npm install
+        run: bun install --frozen-lockfile
       - name: Build standalone HTML5 package
-        run: npm run build:html5
+        run: bun run build:html5
       - name: Package CrazyGames ZIP
         run: |
           cd dist-html5
